@@ -1,0 +1,1861 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MindFlow - 思维模型 × 工作流生成器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans SC', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        dark: {
+                            900: '#0a0a0f',
+                            800: '#12121a',
+                            700: '#1a1a24',
+                            600: '#24242f',
+                            500: '#2e2e3a',
+                        },
+                        accent: {
+                            blue: '#3b82f6',
+                            cyan: '#06b6d4',
+                            emerald: '#10b981',
+                            amber: '#f59e0b',
+                            rose: '#f43f5e',
+                        }
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.4s ease-out',
+                        'slide-in-right': 'slideInRight 0.3s ease-out',
+                        'pulse-soft': 'pulseSoft 2s ease-in-out infinite',
+                        'glow': 'glow 2s ease-in-out infinite alternate',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        slideInRight: {
+                            '0%': { opacity: '0', transform: 'translateX(20px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' },
+                        },
+                        pulseSoft: {
+                            '0%, 100%': { opacity: '1' },
+                            '50%': { opacity: '0.7' },
+                        },
+                        glow: {
+                            '0%': { boxShadow: '0 0 20px rgba(59, 130, 246, 0.3)' },
+                            '100%': { boxShadow: '0 0 30px rgba(6, 182, 212, 0.4)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: #3b82f6 #1a1a24;
+        }
+        *::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        *::-webkit-scrollbar-track {
+            background: #1a1a24;
+        }
+        *::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 3px;
+        }
+        .gradient-border {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4, #10b981);
+            padding: 1px;
+            border-radius: 12px;
+        }
+        .gradient-border-inner {
+            background: #12121a;
+            border-radius: 11px;
+        }
+        .glass-effect {
+            background: rgba(18, 18, 26, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+        .text-gradient {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .hover-lift {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .hover-lift:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(59, 130, 246, 0.15);
+        }
+        .checkbox-custom {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #3b82f6;
+            border-radius: 4px;
+            background: transparent;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .checkbox-custom:checked {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+            border-color: transparent;
+        }
+        .checkbox-custom:checked::after {
+            content: '✓';
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .noise-bg {
+            position: relative;
+        }
+        .noise-bg::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+            opacity: 0.03;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-dark-900 text-gray-100 font-sans min-h-screen noise-bg">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useMemo } = React;
+
+        // ============ 数据定义 ============
+
+        // 场景数据
+        const SCENARIOS = [
+            {
+                id: 'negotiation',
+                name: '谈判/采购降价',
+                description: '策略+话术+底线，实现价格下降或等价降本',
+                outputs: ['谈判目标卡', 'BATNA对比表', '让步梯度表', '话术库'],
+                est_time: '60-180min',
+                tags: ['采购', '谈判', '热门'],
+                difficulty: '中等',
+                icon: '💰'
+            },
+            {
+                id: 'project-plan',
+                name: '写方案/项目计划',
+                description: '从目标到执行的完整项目规划',
+                outputs: ['项目计划书', '里程碑表', '资源分配表', '风险清单'],
+                est_time: '90-180min',
+                tags: ['项目经理', '通用'],
+                difficulty: '中等',
+                icon: '📋'
+            },
+            {
+                id: 'prd',
+                name: '拆需求/写PRD',
+                description: '需求拆解与产品文档撰写',
+                outputs: ['PRD文档', '用户故事', '功能清单', '验收标准'],
+                est_time: '120-240min',
+                tags: ['产品', '需求'],
+                difficulty: '较高',
+                icon: '📝'
+            },
+            {
+                id: 'project-rescue',
+                name: '项目延期救火',
+                description: '找根因+重排期，快速恢复进度',
+                outputs: ['根因分析', '重排期计划', '资源调配方案', '沟通邮件'],
+                est_time: '60-120min',
+                tags: ['项目经理', '紧急'],
+                difficulty: '较高',
+                icon: '🚨'
+            },
+            {
+                id: 'meeting',
+                name: '会议：目标对齐',
+                description: '高效会议设计与行动项落地',
+                outputs: ['会议议程', '决策记录', '行动项清单', '会议纪要'],
+                est_time: '30-60min',
+                tags: ['通用', '协作'],
+                difficulty: '简单',
+                icon: '🎯'
+            },
+            {
+                id: 'retrospective',
+                name: '复盘沉淀',
+                description: '沉淀可复用经验与改进措施',
+                outputs: ['复盘报告', '经验卡片', '改进计划', '知识库更新'],
+                est_time: '45-90min',
+                tags: ['通用', '成长'],
+                difficulty: '简单',
+                icon: '🔄'
+            },
+            {
+                id: 'bidding',
+                name: '招标/比价评标',
+                description: '交付物+评分表+流程全覆盖',
+                outputs: ['招标文件', '评分表', '比价分析', '中标通知'],
+                est_time: '120-240min',
+                tags: ['采购', '流程'],
+                difficulty: '较高',
+                icon: '📊'
+            },
+            {
+                id: 'okr',
+                name: 'OKR/周计划',
+                description: '目标-关键结果-行动三层拆解',
+                outputs: ['OKR表', '周计划', '进度看板', '复盘记录'],
+                est_time: '30-60min',
+                tags: ['通用', '规划'],
+                difficulty: '简单',
+                icon: '🎪'
+            },
+            {
+                id: 'interview',
+                name: '招聘面试设计',
+                description: '胜任力模型+题库+评估表',
+                outputs: ['胜任力模型', '面试题库', '评估表', '录用建议'],
+                est_time: '60-120min',
+                tags: ['HR', '招聘'],
+                difficulty: '中等',
+                icon: '👥'
+            },
+            {
+                id: 'cross-dept',
+                name: '跨部门协作',
+                description: 'RACI+边界+验收，解决扯皮问题',
+                outputs: ['RACI矩阵', '边界协议', '验收标准', '升级机制'],
+                est_time: '60-90min',
+                tags: ['协作', '流程'],
+                difficulty: '中等',
+                icon: '🤝'
+            }
+        ];
+
+        // 谈判场景的完整数据
+        const NEGOTIATION_DATA = {
+            inputFields: [
+                { id: 'item', label: '采购标的', type: 'text', required: true, placeholder: '产品/服务/项目名称' },
+                { id: 'currentPrice', label: '当前报价', type: 'text', required: true, placeholder: '如：100万（含税）' },
+                { id: 'targetPrice', label: '目标降幅或目标价', type: 'text', required: true, placeholder: '如：降幅10% 或 目标价90万' },
+                { id: 'alternatives', label: '供应商可替代性', type: 'select', required: true, options: ['高', '中', '低'] },
+                { id: 'deadline', label: '时限', type: 'select', required: true, options: ['本周', '两周', '本月'] },
+                { id: 'contractType', label: '合同类型', type: 'select', required: true, options: ['一次性', '框架', '长期'] },
+                { id: 'exchangeConditions', label: '可交换条件', type: 'multiselect', required: true, 
+                  options: ['账期', '锁量', '长期承诺', '范围调整', '交付节奏', '宣传背书', '技术协作'] },
+                { id: 'historyPrice', label: '历史价格/去年价', type: 'text', required: false, placeholder: '选填' },
+                { id: 'hasCompetitor', label: '竞品/对标报价', type: 'select', required: false, options: ['有', '无'] },
+                { id: 'costKnowledge', label: '成本结构了解程度', type: 'select', required: false, options: ['高', '中', '低'] },
+                { id: 'riskPreference', label: '风险偏好', type: 'select', required: false, options: ['稳妥', '激进'] },
+                { id: 'redLines', label: '不可触碰红线', type: 'text', required: false, placeholder: '选填，如：交付时间不能晚于...' }
+            ],
+            stacks: [
+                {
+                    id: 'recommended',
+                    name: '推荐方案（平衡型）',
+                    style: '中性',
+                    tag: '推荐',
+                    tagColor: 'emerald',
+                    components: ['第一性原理拆成本', 'BATNA + ZOPA', '让步梯度', '条款换价', '留痕验收'],
+                    explanation: '基于您的输入，推荐平衡策略：既有谈判杠杆，又保持合作姿态。适用于大多数采购场景。',
+                    todoCount: 14,
+                    toneStyle: '专业合作'
+                },
+                {
+                    id: 'aggressive',
+                    name: '强势方案',
+                    style: '强势',
+                    tag: '高压',
+                    tagColor: 'rose',
+                    components: ['竞标对标', '成本透明化', 'BATNA强化', '锚定施压', '时间盒逼单'],
+                    explanation: '当供应商可替代性高、有充足竞品对标时，可采用更强势的谈判策略，最大化降价空间。',
+                    todoCount: 16,
+                    toneStyle: '直接强硬'
+                },
+                {
+                    id: 'cooperative',
+                    name: '合作方案',
+                    style: '合作',
+                    tag: '共赢',
+                    tagColor: 'cyan',
+                    components: ['价值共创', '长期承诺换价', '范围优化', '分阶段签约', '战略合作框架'],
+                    explanation: '适用于长期战略供应商或不可替代资源，通过合作深化换取价格优惠。',
+                    todoCount: 12,
+                    toneStyle: '温和共赢'
+                }
+            ],
+            phases: [
+                {
+                    id: 'prepare',
+                    name: '准备',
+                    icon: '📋',
+                    time: '60-120min',
+                    todos: [
+                        {
+                            id: 'neg-01',
+                            title: '定义谈判目标与成功标准',
+                            prompts: ['主目标是什么？', '可接受的备选方案有哪些？', '最低底线是多少？'],
+                            deliverable: { type: '文档', name: '谈判目标卡' },
+                            acceptance: '1个主目标+2个备选；列出≥3项可交换条件',
+                            eta: 15,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-02',
+                            title: '建立 BATNA（替代方案）',
+                            prompts: ['不选这家我怎么办？', '替代方案成本/周期/风险？', '哪个替代方案最可行？'],
+                            deliverable: { type: '表格', name: 'BATNA对比表' },
+                            acceptance: '至少2个替代路径；每条路径有成本&交付周期',
+                            eta: 30,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-03',
+                            title: '确定 ZOPA（可成交区间）',
+                            prompts: ['我方最高接受价？', '对方最低可能价？', '成交区间在哪里？'],
+                            deliverable: { type: '文档', name: 'ZOPA区间图' },
+                            acceptance: '三点明确（红线价/目标价/锚定价）；写清估算依据',
+                            eta: 20,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-04',
+                            title: '第一性原理拆成本（Should-cost）',
+                            prompts: ['材料/人工/制造/运输/管理/利润占比？', '哪些成本项可压缩？', '有什么证据支撑？'],
+                            deliverable: { type: '表格', name: '成本拆解表' },
+                            acceptance: '至少拆到5项；每项写"证据/假设"',
+                            eta: 45,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-05',
+                            title: '制定让步梯度（关键）',
+                            prompts: ['哪些条款我们可以让？', '每次让步要换什么？', '让步顺序是什么？'],
+                            deliverable: { type: '表格', name: '让步梯度表' },
+                            acceptance: '每次让步都配交换条件；明确"先换后让"原则',
+                            eta: 30,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-06',
+                            title: '准备对标证据包',
+                            prompts: ['竞品报价是多少？', '市场价参考？', '历史价格趋势？'],
+                            deliverable: { type: '文件夹', name: '对标资料包' },
+                            acceptance: '至少2条可出示证据；来源可解释',
+                            eta: 45,
+                            owner: '我方'
+                        }
+                    ]
+                },
+                {
+                    id: 'opening',
+                    name: '开局',
+                    icon: '🎬',
+                    time: '15-30min',
+                    todos: [
+                        {
+                            id: 'neg-07',
+                            title: '设定谈判框架与议程',
+                            prompts: ['今天要达成什么？', '讨论顺序如何安排？', '时间如何分配？'],
+                            deliverable: { type: '文档', name: '谈判议程' },
+                            acceptance: '对方认可议程；明确本次输出目标',
+                            eta: 10,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-08',
+                            title: '锚定（Anchor）与理由陈述',
+                            prompts: ['开场价如何设定？', '支撑理由有哪些？', '如何保持合作姿态？'],
+                            deliverable: { type: '话术卡', name: '开场陈述话术' },
+                            acceptance: '锚定价明确；理由≥2类（市场对标+成本逻辑）',
+                            eta: 10,
+                            owner: '我方'
+                        }
+                    ]
+                },
+                {
+                    id: 'bargaining',
+                    name: '拉锯',
+                    icon: '⚔️',
+                    time: '30-90min',
+                    todos: [
+                        {
+                            id: 'neg-09',
+                            title: '执行 Give-Get：每次让步必须交换',
+                            prompts: ['对方要什么？', '我们能给什么？', '交换条件是否对等？'],
+                            deliverable: { type: '清单', name: '交换清单' },
+                            acceptance: '任何价格让步都有对应交换条件',
+                            eta: 0,
+                            owner: '双方',
+                            isRealtime: true
+                        },
+                        {
+                            id: 'neg-10',
+                            title: '处理对方常见招数（反制）',
+                            prompts: ['对方可能用什么招？', '我们如何回应？', '如何追问下去？'],
+                            deliverable: { type: '话术卡', name: '反制话术卡' },
+                            acceptance: '至少覆盖5种常见招数',
+                            eta: 15,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-11',
+                            title: '逼近收口：确认一致点与未决点',
+                            prompts: ['哪些已达成一致？', '哪些还需要讨论？', '下一步怎么办？'],
+                            deliverable: { type: '清单', name: '一致/未决清单' },
+                            acceptance: '一致点可复述；未决点明确责任人与时间',
+                            eta: 10,
+                            owner: '双方'
+                        }
+                    ]
+                },
+                {
+                    id: 'closing',
+                    name: '收口',
+                    icon: '🤝',
+                    time: '15-30min',
+                    todos: [
+                        {
+                            id: 'neg-12',
+                            title: '形成书面纪要并邮件确认',
+                            prompts: ['关键条款都写清楚了吗？', '下一步动作明确吗？', '时间节点清晰吗？'],
+                            deliverable: { type: '邮件', name: '会议纪要邮件' },
+                            acceptance: '对方回复确认或提出修改；关键条款全部落字',
+                            eta: 15,
+                            owner: '我方'
+                        }
+                    ]
+                },
+                {
+                    id: 'landing',
+                    name: '落地',
+                    icon: '✅',
+                    time: '30-60min',
+                    todos: [
+                        {
+                            id: 'neg-13',
+                            title: '更新合同/PO条款与验收口径',
+                            prompts: ['价格条款更新了吗？', '付款条款确认了吗？', '验收标准明确了吗？'],
+                            deliverable: { type: '文档', name: '合同修订点清单' },
+                            acceptance: '覆盖价格/付款/交付/质保/违约≥5项检查',
+                            eta: 30,
+                            owner: '我方'
+                        },
+                        {
+                            id: 'neg-14',
+                            title: '内部复盘沉淀（模板化）',
+                            prompts: ['哪些策略有效？', '哪些需要改进？', '什么可以复用？'],
+                            deliverable: { type: '文档', name: '谈判复盘卡' },
+                            acceptance: '沉淀3条可复用策略+1个可复用模板',
+                            eta: 20,
+                            owner: '我方'
+                        }
+                    ]
+                }
+            ],
+            scripts: {
+                opening: {
+                    title: '开场（合作但有锚点）',
+                    content: '我们希望在保证交付质量的前提下，把整体成本控制在 **X**。基于市场对标与成本结构的理解，这个目标是合理的。我们也愿意用 **（量/账期/长期合作）** 来配合。'
+                },
+                counters: [
+                    {
+                        trigger: '对方：原材料涨价/成本上升',
+                        response: '理解成本波动。我们可以拆一下：涨的是哪一项？占比多少？证据是什么？如果只涨这一项，为什么整体要上调这么多？'
+                    },
+                    {
+                        trigger: '对方：这已经最低价',
+                        response: '最低价需要一个可验证口径。你说的最低是对**哪个条件组合**最低？如果我们把 **（账期/量/交付节奏）** 调整，价格是否可以再优化？'
+                    },
+                    {
+                        trigger: '对方：你们目标太低不可能',
+                        response: '我们不追求不合理价格，我们追求可落地方案。我们给两条路径：\nA：价格到 X（我们提供Y交换）\nB：价格到 X+Δ（但条款/交付/质保给到Z）\n你更倾向哪条？'
+                    },
+                    {
+                        trigger: '对方：要降价就得牺牲质量/交付',
+                        response: '质量与交付是红线，不会拿它们做交换。可讨论的是 **范围/配置/交付批次/付款结构** 等变量来实现等价降本。'
+                    },
+                    {
+                        trigger: '推进下一步（时间盒）',
+                        response: '我们今天需要确定下一步：你这边 **X点前** 给到修订后的报价/条款版本，我们这边 **当天** 完成内部审批。可以吗？'
+                    }
+                ]
+            },
+            redLineTemplate: [
+                { item: '交付周期', redLine: '不晚于____', reason: '____', batna: '____' },
+                { item: '质量/质保', redLine: '____', reason: '____', batna: '____' },
+                { item: '付款风险', redLine: '不接受____', reason: '____', batna: '____' },
+                { item: '合规条款', redLine: '必须____', reason: '____', batna: '____' }
+            ],
+            concessionLadder: [
+                { category: '价格', target: '____', range: '____', exchange: '____', trigger: '____' },
+                { category: '账期', target: '____', range: '____', exchange: '____', trigger: '____' },
+                { category: '交付节奏', target: '____', range: '____', exchange: '____', trigger: '____' },
+                { category: '质保/服务', target: '____', range: '____', exchange: '____', trigger: '____' },
+                { category: '范围/配置', target: '____', range: '____', exchange: '____', trigger: '____' }
+            ]
+        };
+
+        // ============ 图标组件 ============
+        const Icons = {
+            Search: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            ),
+            ArrowRight: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                </svg>
+            ),
+            ArrowLeft: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16l-4-4m0 0l4-4m-4 4h18" />
+                </svg>
+            ),
+            Check: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+            ),
+            ChevronDown: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+            ),
+            ChevronUp: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+                </svg>
+            ),
+            Download: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+            ),
+            Copy: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+            ),
+            Lightbulb: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                </svg>
+            ),
+            Clock: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            ),
+            User: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+            ),
+            Document: () => (
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+            ),
+            Menu: () => (
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            ),
+            X: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            ),
+            Star: () => (
+                <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+                </svg>
+            ),
+            MessageCircle: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+            ),
+            Shield: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+            ),
+            TrendingUp: () => (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+            )
+        };
+
+        // ============ 通用组件 ============
+
+        // Toast 提示
+        const Toast = ({ message, show, onClose }) => {
+            useEffect(() => {
+                if (show) {
+                    const timer = setTimeout(onClose, 2000);
+                    return () => clearTimeout(timer);
+                }
+            }, [show, onClose]);
+
+            if (!show) return null;
+
+            return (
+                <div className="fixed bottom-6 right-6 z-50 animate-slide-up">
+                    <div className="glass-effect px-6 py-3 rounded-xl flex items-center gap-3">
+                        <div className="w-6 h-6 bg-accent-emerald/20 rounded-full flex items-center justify-center">
+                            <Icons.Check />
+                        </div>
+                        <span className="text-sm font-medium">{message}</span>
+                    </div>
+                </div>
+            );
+        };
+
+        // 进度条
+        const ProgressBar = ({ current, total, label }) => (
+            <div className="flex items-center gap-4">
+                <span className="text-sm text-gray-400">{label}</span>
+                <div className="flex-1 h-2 bg-dark-600 rounded-full overflow-hidden">
+                    <div 
+                        className="h-full bg-gradient-to-r from-accent-blue to-accent-cyan transition-all duration-500"
+                        style={{ width: `${(current / total) * 100}%` }}
+                    />
+                </div>
+                <span className="text-sm text-gray-400">{current}/{total}</span>
+            </div>
+        );
+
+        // 步骤指示器
+        const Stepper = ({ steps, current }) => (
+            <div className="flex items-center gap-2">
+                {steps.map((step, index) => (
+                    <React.Fragment key={step}>
+                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg transition-all ${
+                            index === current 
+                                ? 'bg-accent-blue/20 text-accent-blue' 
+                                : index < current 
+                                    ? 'bg-accent-emerald/20 text-accent-emerald' 
+                                    : 'bg-dark-600 text-gray-500'
+                        }`}>
+                            <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                                index === current 
+                                    ? 'bg-accent-blue text-white' 
+                                    : index < current 
+                                        ? 'bg-accent-emerald text-white' 
+                                        : 'bg-dark-500 text-gray-500'
+                            }`}>
+                                {index < current ? '✓' : index + 1}
+                            </span>
+                            <span className="text-sm font-medium hidden sm:block">{step}</span>
+                        </div>
+                        {index < steps.length - 1 && (
+                            <div className={`w-8 h-0.5 ${index < current ? 'bg-accent-emerald' : 'bg-dark-600'}`} />
+                        )}
+                    </React.Fragment>
+                ))}
+            </div>
+        );
+
+        // ============ 页面组件 ============
+
+        // S1: 场景选择页
+        const ScenarioSelection = ({ onSelect }) => {
+            const [search, setSearch] = useState('');
+            const [filter, setFilter] = useState('全部');
+
+            const filters = ['全部', '采购', '产品', '项目经理', '通用', 'HR'];
+
+            const filteredScenarios = useMemo(() => {
+                return SCENARIOS.filter(s => {
+                    const matchSearch = s.name.includes(search) || s.description.includes(search);
+                    const matchFilter = filter === '全部' || s.tags.includes(filter);
+                    return matchSearch && matchFilter;
+                });
+            }, [search, filter]);
+
+            return (
+                <div className="min-h-screen">
+                    {/* Hero Section */}
+                    <div className="relative overflow-hidden py-16 mb-8">
+                        <div className="absolute inset-0 bg-gradient-to-br from-accent-blue/10 via-transparent to-accent-cyan/10" />
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-accent-blue/5 rounded-full blur-3xl" />
+                        
+                        <div className="relative max-w-4xl mx-auto text-center px-6">
+                            <h1 className="text-4xl md:text-5xl font-bold mb-4">
+                                <span className="text-gradient">MindFlow</span>
+                            </h1>
+                            <p className="text-xl text-gray-300 mb-2">思维模型 × 工作流生成器</p>
+                            <p className="text-gray-400 max-w-2xl mx-auto">
+                                选择工作场景，系统基于第一性原理推荐思维模型组合，自动生成可执行 To Do List
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Search & Filter */}
+                    <div className="max-w-6xl mx-auto px-6 mb-8">
+                        <div className="flex flex-col md:flex-row gap-4 items-stretch md:items-center">
+                            <div className="relative flex-1">
+                                <Icons.Search />
+                                <input
+                                    type="text"
+                                    placeholder="搜索场景..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="w-full pl-12 pr-4 py-3 bg-dark-700 border border-dark-500 rounded-xl focus:outline-none focus:border-accent-blue transition-colors"
+                                />
+                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+                                    <Icons.Search />
+                                </div>
+                            </div>
+                            <div className="flex gap-2 flex-wrap">
+                                {filters.map(f => (
+                                    <button
+                                        key={f}
+                                        onClick={() => setFilter(f)}
+                                        className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                                            filter === f 
+                                                ? 'bg-accent-blue text-white' 
+                                                : 'bg-dark-700 text-gray-400 hover:bg-dark-600'
+                                        }`}
+                                    >
+                                        {f}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Scenario Grid */}
+                    <div className="max-w-6xl mx-auto px-6 pb-16">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {filteredScenarios.map((scenario, index) => (
+                                <div 
+                                    key={scenario.id}
+                                    className="group hover-lift animate-slide-up"
+                                    style={{ animationDelay: `${index * 50}ms` }}
+                                >
+                                    <div className="gradient-border h-full">
+                                        <div className="gradient-border-inner p-6 h-full flex flex-col">
+                                            {/* Header */}
+                                            <div className="flex items-start justify-between mb-4">
+                                                <span className="text-3xl">{scenario.icon}</span>
+                                                <div className="flex gap-2">
+                                                    {scenario.tags.slice(0, 2).map(tag => (
+                                                        <span 
+                                                            key={tag}
+                                                            className={`px-2 py-1 rounded text-xs font-medium ${
+                                                                tag === '热门' 
+                                                                    ? 'bg-accent-amber/20 text-accent-amber' 
+                                                                    : 'bg-dark-600 text-gray-400'
+                                                            }`}
+                                                        >
+                                                            {tag}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+
+                                            {/* Content */}
+                                            <h3 className="text-lg font-semibold mb-2 group-hover:text-accent-blue transition-colors">
+                                                {scenario.name}
+                                            </h3>
+                                            <p className="text-sm text-gray-400 mb-4 flex-1">
+                                                {scenario.description}
+                                            </p>
+
+                                            {/* Outputs */}
+                                            <div className="flex flex-wrap gap-2 mb-4">
+                                                {scenario.outputs.slice(0, 3).map(output => (
+                                                    <span 
+                                                        key={output}
+                                                        className="px-2 py-1 bg-dark-600 rounded text-xs text-gray-300"
+                                                    >
+                                                        {output}
+                                                    </span>
+                                                ))}
+                                                {scenario.outputs.length > 3 && (
+                                                    <span className="px-2 py-1 text-xs text-gray-500">
+                                                        +{scenario.outputs.length - 3}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {/* Footer */}
+                                            <div className="flex items-center justify-between pt-4 border-t border-dark-600">
+                                                <div className="flex items-center gap-4 text-xs text-gray-400">
+                                                    <span className="flex items-center gap-1">
+                                                        <Icons.Clock />
+                                                        {scenario.est_time}
+                                                    </span>
+                                                    <span className={`px-2 py-0.5 rounded ${
+                                                        scenario.difficulty === '简单' ? 'bg-accent-emerald/20 text-accent-emerald' :
+                                                        scenario.difficulty === '中等' ? 'bg-accent-amber/20 text-accent-amber' :
+                                                        'bg-accent-rose/20 text-accent-rose'
+                                                    }`}>
+                                                        {scenario.difficulty}
+                                                    </span>
+                                                </div>
+                                                <button
+                                                    onClick={() => onSelect(scenario)}
+                                                    className="flex items-center gap-2 px-4 py-2 bg-accent-blue/20 text-accent-blue rounded-lg hover:bg-accent-blue hover:text-white transition-all text-sm font-medium"
+                                                >
+                                                    开始
+                                                    <Icons.ArrowRight />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // S2: 参数输入页
+        const InputForm = ({ scenario, onNext, onBack }) => {
+            const [formData, setFormData] = useState({});
+            const [multiSelectOpen, setMultiSelectOpen] = useState(null);
+
+            const fields = NEGOTIATION_DATA.inputFields;
+            const requiredFields = fields.filter(f => f.required);
+            const optionalFields = fields.filter(f => !f.required);
+
+            const completedCount = requiredFields.filter(f => {
+                const value = formData[f.id];
+                if (Array.isArray(value)) return value.length > 0;
+                return value && value.trim() !== '';
+            }).length;
+
+            const canProceed = completedCount === requiredFields.length;
+
+            const handleChange = (fieldId, value) => {
+                setFormData(prev => ({ ...prev, [fieldId]: value }));
+            };
+
+            const toggleMultiSelect = (fieldId, option) => {
+                const current = formData[fieldId] || [];
+                const updated = current.includes(option)
+                    ? current.filter(o => o !== option)
+                    : [...current, option];
+                handleChange(fieldId, updated);
+            };
+
+            const renderField = (field) => {
+                if (field.type === 'select') {
+                    return (
+                        <select
+                            value={formData[field.id] || ''}
+                            onChange={(e) => handleChange(field.id, e.target.value)}
+                            className="w-full px-4 py-3 bg-dark-700 border border-dark-500 rounded-xl focus:outline-none focus:border-accent-blue transition-colors appearance-none cursor-pointer"
+                        >
+                            <option value="">请选择</option>
+                            {field.options.map(opt => (
+                                <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                        </select>
+                    );
+                }
+
+                if (field.type === 'multiselect') {
+                    const selected = formData[field.id] || [];
+                    return (
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setMultiSelectOpen(multiSelectOpen === field.id ? null : field.id)}
+                                className="w-full px-4 py-3 bg-dark-700 border border-dark-500 rounded-xl focus:outline-none focus:border-accent-blue transition-colors text-left flex items-center justify-between"
+                            >
+                                <span className={selected.length ? 'text-white' : 'text-gray-500'}>
+                                    {selected.length ? selected.join(', ') : '请选择（可多选）'}
+                                </span>
+                                <Icons.ChevronDown />
+                            </button>
+                            {multiSelectOpen === field.id && (
+                                <div className="absolute z-10 w-full mt-2 py-2 bg-dark-700 border border-dark-500 rounded-xl shadow-xl">
+                                    {field.options.map(opt => (
+                                        <button
+                                            key={opt}
+                                            type="button"
+                                            onClick={() => toggleMultiSelect(field.id, opt)}
+                                            className="w-full px-4 py-2 text-left hover:bg-dark-600 flex items-center gap-3 transition-colors"
+                                        >
+                                            <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
+                                                selected.includes(opt) 
+                                                    ? 'bg-accent-blue border-accent-blue' 
+                                                    : 'border-gray-500'
+                                            }`}>
+                                                {selected.includes(opt) && <Icons.Check />}
+                                            </div>
+                                            {opt}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    );
+                }
+
+                return (
+                    <input
+                        type="text"
+                        value={formData[field.id] || ''}
+                        onChange={(e) => handleChange(field.id, e.target.value)}
+                        placeholder={field.placeholder}
+                        className="w-full px-4 py-3 bg-dark-700 border border-dark-500 rounded-xl focus:outline-none focus:border-accent-blue transition-colors"
+                    />
+                );
+            };
+
+            return (
+                <div className="min-h-screen py-8">
+                    <div className="max-w-6xl mx-auto px-6">
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-8">
+                            <button
+                                onClick={onBack}
+                                className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+                            >
+                                <Icons.ArrowLeft />
+                                返回
+                            </button>
+                            <Stepper steps={['场景', '参数', '方案', 'To Do', '导出']} current={1} />
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            {/* Left: Scenario Info */}
+                            <div className="lg:col-span-1">
+                                <div className="glass-effect rounded-2xl p-6 sticky top-8">
+                                    <div className="text-4xl mb-4">{scenario.icon}</div>
+                                    <h2 className="text-xl font-semibold mb-2">{scenario.name}</h2>
+                                    <p className="text-gray-400 text-sm mb-6">{scenario.description}</p>
+                                    
+                                    <div className="space-y-4">
+                                        <div>
+                                            <h4 className="text-sm font-medium text-gray-400 mb-2">目标</h4>
+                                            <p className="text-sm">实现价格下降或等价降本，形成可留痕的谈判包</p>
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-medium text-gray-400 mb-2">预计产出</h4>
+                                            <div className="flex flex-wrap gap-2">
+                                                {scenario.outputs.map(o => (
+                                                    <span key={o} className="px-2 py-1 bg-dark-600 rounded text-xs">{o}</span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Middle: Form */}
+                            <div className="lg:col-span-1">
+                                <div className="space-y-6">
+                                    <div>
+                                        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                                            <span className="w-6 h-6 bg-accent-blue/20 rounded flex items-center justify-center text-xs text-accent-blue">*</span>
+                                            必填信息
+                                        </h3>
+                                        <div className="space-y-4">
+                                            {requiredFields.map(field => (
+                                                <div key={field.id}>
+                                                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                                                        {field.label}
+                                                    </label>
+                                                    {renderField(field)}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="pt-6 border-t border-dark-600">
+                                        <h3 className="text-lg font-semibold mb-4 text-gray-400">选填信息</h3>
+                                        <div className="space-y-4">
+                                            {optionalFields.map(field => (
+                                                <div key={field.id}>
+                                                    <label className="block text-sm font-medium text-gray-400 mb-2">
+                                                        {field.label}
+                                                    </label>
+                                                    {renderField(field)}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Right: Preview */}
+                            <div className="lg:col-span-1">
+                                <div className="glass-effect rounded-2xl p-6 sticky top-8">
+                                    <h3 className="text-lg font-semibold mb-4">实时预览</h3>
+                                    
+                                    <ProgressBar 
+                                        current={completedCount} 
+                                        total={requiredFields.length} 
+                                        label="完成度"
+                                    />
+
+                                    <div className="mt-6 space-y-4">
+                                        <div className="p-4 bg-dark-700 rounded-xl">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <Icons.Lightbulb />
+                                                <span className="text-sm font-medium">推荐方案</span>
+                                            </div>
+                                            <p className="text-sm text-gray-400">
+                                                {formData.alternatives === '高' ? '强势方案（高替代性）' :
+                                                 formData.alternatives === '低' ? '合作方案（低替代性）' :
+                                                 '平衡型方案（推荐）'}
+                                            </p>
+                                        </div>
+
+                                        <div className="p-4 bg-dark-700 rounded-xl">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <Icons.Document />
+                                                <span className="text-sm font-medium">预计产出</span>
+                                            </div>
+                                            <p className="text-2xl font-bold text-gradient">14</p>
+                                            <p className="text-sm text-gray-400">条可执行任务</p>
+                                        </div>
+
+                                        <div className="p-4 bg-dark-700 rounded-xl">
+                                            <div className="flex items-center gap-2 mb-2">
+                                                <Icons.Clock />
+                                                <span className="text-sm font-medium">预计耗时</span>
+                                            </div>
+                                            <p className="text-lg font-semibold">60-180 分钟</p>
+                                        </div>
+                                    </div>
+
+                                    <button
+                                        onClick={() => onNext(formData)}
+                                        disabled={!canProceed}
+                                        className={`w-full mt-6 py-3 rounded-xl font-medium flex items-center justify-center gap-2 transition-all ${
+                                            canProceed
+                                                ? 'bg-gradient-to-r from-accent-blue to-accent-cyan text-white hover:shadow-lg hover:shadow-accent-blue/25'
+                                                : 'bg-dark-600 text-gray-500 cursor-not-allowed'
+                                        }`}
+                                    >
+                                        生成推荐方案
+                                        <Icons.ArrowRight />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // S3: 模型栈选择页
+        const StackPicker = ({ formData, onNext, onBack }) => {
+            const [selectedStack, setSelectedStack] = useState('recommended');
+            const stacks = NEGOTIATION_DATA.stacks;
+
+            const tagColors = {
+                emerald: 'bg-accent-emerald/20 text-accent-emerald border-accent-emerald/30',
+                rose: 'bg-accent-rose/20 text-accent-rose border-accent-rose/30',
+                cyan: 'bg-accent-cyan/20 text-accent-cyan border-accent-cyan/30'
+            };
+
+            return (
+                <div className="min-h-screen py-8">
+                    <div className="max-w-6xl mx-auto px-6">
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-8">
+                            <button
+                                onClick={onBack}
+                                className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+                            >
+                                <Icons.ArrowLeft />
+                                返回
+                            </button>
+                            <Stepper steps={['场景', '参数', '方案', 'To Do', '导出']} current={2} />
+                        </div>
+
+                        {/* Input Summary */}
+                        <div className="glass-effect rounded-2xl p-6 mb-8">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-lg font-semibold">输入摘要</h3>
+                                <button className="text-sm text-accent-blue hover:underline">编辑</button>
+                            </div>
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                                <div>
+                                    <span className="text-gray-400">标的：</span>
+                                    <span className="ml-2">{formData.item || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-gray-400">当前报价：</span>
+                                    <span className="ml-2">{formData.currentPrice || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-gray-400">目标：</span>
+                                    <span className="ml-2">{formData.targetPrice || '-'}</span>
+                                </div>
+                                <div>
+                                    <span className="text-gray-400">可替代性：</span>
+                                    <span className="ml-2">{formData.alternatives || '-'}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Stack Cards */}
+                        <h2 className="text-2xl font-bold mb-6">选择推荐方案</h2>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                            {stacks.map((stack) => (
+                                <div
+                                    key={stack.id}
+                                    onClick={() => setSelectedStack(stack.id)}
+                                    className={`cursor-pointer transition-all hover-lift ${
+                                        selectedStack === stack.id ? 'ring-2 ring-accent-blue' : ''
+                                    }`}
+                                >
+                                    <div className="gradient-border h-full">
+                                        <div className="gradient-border-inner p-6 h-full flex flex-col">
+                                            {/* Header */}
+                                            <div className="flex items-start justify-between mb-4">
+                                                <div>
+                                                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium border ${tagColors[stack.tagColor]}`}>
+                                                        {stack.tag}
+                                                    </span>
+                                                </div>
+                                                <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${
+                                                    selectedStack === stack.id 
+                                                        ? 'bg-accent-blue border-accent-blue' 
+                                                        : 'border-gray-500'
+                                                }`}>
+                                                    {selectedStack === stack.id && <Icons.Check />}
+                                                </div>
+                                            </div>
+
+                                            <h3 className="text-lg font-semibold mb-2">{stack.name}</h3>
+                                            <p className="text-sm text-gray-400 mb-4 flex-1">{stack.explanation}</p>
+
+                                            {/* Components */}
+                                            <div className="flex flex-wrap gap-2 mb-4">
+                                                {stack.components.map(comp => (
+                                                    <span key={comp} className="px-2 py-1 bg-dark-600 rounded text-xs">
+                                                        {comp}
+                                                    </span>
+                                                ))}
+                                            </div>
+
+                                            {/* Stats */}
+                                            <div className="grid grid-cols-2 gap-4 pt-4 border-t border-dark-600 text-sm">
+                                                <div>
+                                                    <span className="text-gray-400">任务数</span>
+                                                    <p className="font-semibold">{stack.todoCount} 条</p>
+                                                </div>
+                                                <div>
+                                                    <span className="text-gray-400">风格</span>
+                                                    <p className="font-semibold">{stack.toneStyle}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* CTA */}
+                        <div className="flex justify-center">
+                            <button
+                                onClick={() => onNext(selectedStack)}
+                                className="px-8 py-4 bg-gradient-to-r from-accent-blue to-accent-cyan text-white rounded-xl font-medium flex items-center gap-3 hover:shadow-lg hover:shadow-accent-blue/25 transition-all"
+                            >
+                                使用此方案生成 To Do
+                                <Icons.ArrowRight />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // S4: To Do 工作流页
+        const WorkflowOutput = ({ formData, selectedStack, onNext, onBack }) => {
+            const [expandedPhases, setExpandedPhases] = useState(['prepare', 'opening']);
+            const [completedTodos, setCompletedTodos] = useState(new Set());
+            const [activePanel, setActivePanel] = useState(null);
+            const [toneStyle, setToneStyle] = useState('neutral');
+
+            const phases = NEGOTIATION_DATA.phases;
+            const allTodos = phases.flatMap(p => p.todos);
+            const completedCount = completedTodos.size;
+            const totalCount = allTodos.length;
+
+            const togglePhase = (phaseId) => {
+                setExpandedPhases(prev => 
+                    prev.includes(phaseId) 
+                        ? prev.filter(p => p !== phaseId)
+                        : [...prev, phaseId]
+                );
+            };
+
+            const toggleTodo = (todoId) => {
+                setCompletedTodos(prev => {
+                    const next = new Set(prev);
+                    if (next.has(todoId)) {
+                        next.delete(todoId);
+                    } else {
+                        next.add(todoId);
+                    }
+                    return next;
+                });
+            };
+
+            const toneStyles = [
+                { id: 'neutral', label: '中性', icon: '⚖️' },
+                { id: 'aggressive', label: '强势', icon: '🔥' },
+                { id: 'cooperative', label: '合作', icon: '🤝' }
+            ];
+
+            return (
+                <div className="min-h-screen py-8">
+                    <div className="max-w-7xl mx-auto px-6">
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-8">
+                            <button
+                                onClick={onBack}
+                                className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+                            >
+                                <Icons.ArrowLeft />
+                                返回
+                            </button>
+                            <Stepper steps={['场景', '参数', '方案', 'To Do', '导出']} current={3} />
+                        </div>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+                            {/* Left: Phase Navigation */}
+                            <div className="lg:col-span-1">
+                                <div className="glass-effect rounded-2xl p-4 sticky top-8">
+                                    <h3 className="text-sm font-medium text-gray-400 mb-4">阶段导航</h3>
+                                    <div className="space-y-2">
+                                        {phases.map((phase, index) => {
+                                            const phaseTodos = phase.todos;
+                                            const phaseCompleted = phaseTodos.filter(t => completedTodos.has(t.id)).length;
+                                            return (
+                                                <button
+                                                    key={phase.id}
+                                                    onClick={() => togglePhase(phase.id)}
+                                                    className={`w-full p-3 rounded-xl text-left transition-all flex items-center gap-3 ${
+                                                        expandedPhases.includes(phase.id)
+                                                            ? 'bg-accent-blue/20 text-accent-blue'
+                                                            : 'bg-dark-700 hover:bg-dark-600'
+                                                    }`}
+                                                >
+                                                    <span className="text-xl">{phase.icon}</span>
+                                                    <div className="flex-1">
+                                                        <div className="font-medium">{phase.name}</div>
+                                                        <div className="text-xs text-gray-400">{phase.time}</div>
+                                                    </div>
+                                                    <span className="text-xs text-gray-400">
+                                                        {phaseCompleted}/{phaseTodos.length}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    {/* Progress */}
+                                    <div className="mt-6 pt-4 border-t border-dark-600">
+                                        <div className="flex justify-between text-sm mb-2">
+                                            <span className="text-gray-400">总进度</span>
+                                            <span className="font-medium">{Math.round((completedCount / totalCount) * 100)}%</span>
+                                        </div>
+                                        <div className="h-2 bg-dark-600 rounded-full overflow-hidden">
+                                            <div 
+                                                className="h-full bg-gradient-to-r from-accent-blue to-accent-emerald transition-all duration-500"
+                                                style={{ width: `${(completedCount / totalCount) * 100}%` }}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Tone Switcher */}
+                                    <div className="mt-6 pt-4 border-t border-dark-600">
+                                        <h4 className="text-sm font-medium text-gray-400 mb-3">语气风格</h4>
+                                        <div className="flex gap-2">
+                                            {toneStyles.map(tone => (
+                                                <button
+                                                    key={tone.id}
+                                                    onClick={() => setToneStyle(tone.id)}
+                                                    className={`flex-1 py-2 rounded-lg text-xs font-medium transition-all ${
+                                                        toneStyle === tone.id
+                                                            ? 'bg-accent-blue text-white'
+                                                            : 'bg-dark-700 text-gray-400 hover:bg-dark-600'
+                                                    }`}
+                                                >
+                                                    {tone.icon} {tone.label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Middle: Todo List */}
+                            <div className="lg:col-span-2">
+                                <div className="space-y-6">
+                                    {phases.map((phase) => (
+                                        <div key={phase.id} className="glass-effect rounded-2xl overflow-hidden">
+                                            {/* Phase Header */}
+                                            <button
+                                                onClick={() => togglePhase(phase.id)}
+                                                className="w-full p-4 flex items-center justify-between hover:bg-dark-700/50 transition-colors"
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-2xl">{phase.icon}</span>
+                                                    <div className="text-left">
+                                                        <h3 className="font-semibold">{phase.name}</h3>
+                                                        <p className="text-sm text-gray-400">{phase.time}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-sm text-gray-400">
+                                                        {phase.todos.filter(t => completedTodos.has(t.id)).length}/{phase.todos.length}
+                                                    </span>
+                                                    {expandedPhases.includes(phase.id) ? <Icons.ChevronUp /> : <Icons.ChevronDown />}
+                                                </div>
+                                            </button>
+
+                                            {/* Phase Content */}
+                                            {expandedPhases.includes(phase.id) && (
+                                                <div className="p-4 pt-0 space-y-4">
+                                                    {phase.todos.map((todo, index) => (
+                                                        <div 
+                                                            key={todo.id}
+                                                            className={`p-4 rounded-xl transition-all animate-slide-up ${
+                                                                completedTodos.has(todo.id)
+                                                                    ? 'bg-accent-emerald/10 border border-accent-emerald/20'
+                                                                    : 'bg-dark-700 hover:bg-dark-600'
+                                                            }`}
+                                                            style={{ animationDelay: `${index * 50}ms` }}
+                                                        >
+                                                            {/* Todo Header */}
+                                                            <div className="flex items-start gap-3">
+                                                                <input
+                                                                    type="checkbox"
+                                                                    checked={completedTodos.has(todo.id)}
+                                                                    onChange={() => toggleTodo(todo.id)}
+                                                                    className="checkbox-custom mt-1"
+                                                                />
+                                                                <div className="flex-1">
+                                                                    <h4 className={`font-medium ${completedTodos.has(todo.id) ? 'line-through text-gray-500' : ''}`}>
+                                                                        {todo.title}
+                                                                    </h4>
+                                                                    
+                                                                    {/* Prompts */}
+                                                                    <div className="mt-2 space-y-1">
+                                                                        {todo.prompts.map((prompt, i) => (
+                                                                            <p key={i} className="text-sm text-accent-cyan flex items-start gap-2">
+                                                                                <span className="text-accent-cyan/50">?</span>
+                                                                                {prompt}
+                                                                            </p>
+                                                                        ))}
+                                                                    </div>
+
+                                                                    {/* Metadata */}
+                                                                    <div className="mt-3 flex flex-wrap gap-3 text-xs">
+                                                                        <span className="flex items-center gap-1 px-2 py-1 bg-dark-600 rounded">
+                                                                            <Icons.Document />
+                                                                            {todo.deliverable.name}
+                                                                        </span>
+                                                                        <span className="flex items-center gap-1 px-2 py-1 bg-dark-600 rounded">
+                                                                            <Icons.User />
+                                                                            {todo.owner}
+                                                                        </span>
+                                                                        <span className="flex items-center gap-1 px-2 py-1 bg-dark-600 rounded">
+                                                                            <Icons.Clock />
+                                                                            {todo.isRealtime ? '实时' : `${todo.eta}min`}
+                                                                        </span>
+                                                                    </div>
+
+                                                                    {/* Acceptance */}
+                                                                    <div className="mt-3 p-2 bg-dark-800/50 rounded-lg">
+                                                                        <p className="text-xs text-gray-400">
+                                                                            <span className="text-accent-amber">✓ 验收标准：</span>
+                                                                            {todo.acceptance}
+                                                                        </p>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Continue Button */}
+                                <div className="mt-8 flex justify-center">
+                                    <button
+                                        onClick={onNext}
+                                        className="px-8 py-4 bg-gradient-to-r from-accent-blue to-accent-cyan text-white rounded-xl font-medium flex items-center gap-3 hover:shadow-lg hover:shadow-accent-blue/25 transition-all"
+                                    >
+                                        导出工作流
+                                        <Icons.Download />
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Right: Toolbox */}
+                            <div className="lg:col-span-1">
+                                <div className="glass-effect rounded-2xl p-4 sticky top-8">
+                                    <h3 className="text-sm font-medium text-gray-400 mb-4">工具箱</h3>
+                                    <div className="space-y-2">
+                                        <button
+                                            onClick={() => setActivePanel(activePanel === 'scripts' ? null : 'scripts')}
+                                            className={`w-full p-3 rounded-xl text-left transition-all flex items-center gap-3 ${
+                                                activePanel === 'scripts' ? 'bg-accent-blue/20 text-accent-blue' : 'bg-dark-700 hover:bg-dark-600'
+                                            }`}
+                                        >
+                                            <Icons.MessageCircle />
+                                            <span>话术库</span>
+                                        </button>
+                                        <button
+                                            onClick={() => setActivePanel(activePanel === 'redlines' ? null : 'redlines')}
+                                            className={`w-full p-3 rounded-xl text-left transition-all flex items-center gap-3 ${
+                                                activePanel === 'redlines' ? 'bg-accent-blue/20 text-accent-blue' : 'bg-dark-700 hover:bg-dark-600'
+                                            }`}
+                                        >
+                                            <Icons.Shield />
+                                            <span>底线与让步梯度</span>
+                                        </button>
+                                        <button
+                                            onClick={() => setActivePanel(activePanel === 'counters' ? null : 'counters')}
+                                            className={`w-full p-3 rounded-xl text-left transition-all flex items-center gap-3 ${
+                                                activePanel === 'counters' ? 'bg-accent-blue/20 text-accent-blue' : 'bg-dark-700 hover:bg-dark-600'
+                                            }`}
+                                        >
+                                            <Icons.TrendingUp />
+                                            <span>风险反制</span>
+                                        </button>
+                                    </div>
+
+                                    {/* Panel Content */}
+                                    {activePanel === 'scripts' && (
+                                        <div className="mt-4 pt-4 border-t border-dark-600 animate-slide-up">
+                                            <h4 className="font-medium mb-3">开场话术</h4>
+                                            <div className="p-3 bg-dark-700 rounded-lg text-sm">
+                                                <p className="text-gray-300">{NEGOTIATION_DATA.scripts.opening.content}</p>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {activePanel === 'counters' && (
+                                        <div className="mt-4 pt-4 border-t border-dark-600 animate-slide-up space-y-3">
+                                            <h4 className="font-medium mb-3">反制话术</h4>
+                                            {NEGOTIATION_DATA.scripts.counters.map((counter, i) => (
+                                                <div key={i} className="p-3 bg-dark-700 rounded-lg text-sm">
+                                                    <p className="text-accent-rose font-medium mb-1">{counter.trigger}</p>
+                                                    <p className="text-gray-300">{counter.response}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {activePanel === 'redlines' && (
+                                        <div className="mt-4 pt-4 border-t border-dark-600 animate-slide-up">
+                                            <h4 className="font-medium mb-3">红线模板</h4>
+                                            <div className="space-y-2">
+                                                {NEGOTIATION_DATA.redLineTemplate.map((item, i) => (
+                                                    <div key={i} className="p-2 bg-dark-700 rounded-lg text-xs">
+                                                        <span className="text-accent-rose font-medium">{item.item}：</span>
+                                                        <span className="text-gray-400">{item.redLine}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            
+                                            <h4 className="font-medium mt-4 mb-3">让步梯度</h4>
+                                            <div className="space-y-2">
+                                                {NEGOTIATION_DATA.concessionLadder.map((item, i) => (
+                                                    <div key={i} className="p-2 bg-dark-700 rounded-lg text-xs">
+                                                        <span className="text-accent-amber font-medium">{item.category}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // S5: 导出页
+        const ExportPage = ({ formData, selectedStack, onBack, onRestart }) => {
+            const [exportFormat, setExportFormat] = useState('markdown');
+            const [toast, setToast] = useState({ show: false, message: '' });
+
+            const formats = [
+                { id: 'markdown', label: 'Markdown', icon: '📝' },
+                { id: 'json', label: 'JSON', icon: '{ }' },
+                { id: 'excel', label: 'Excel', icon: '📊' }
+            ];
+
+            const generateMarkdown = () => {
+                const phases = NEGOTIATION_DATA.phases;
+                let md = `# 谈判/采购降价工作流（策略+话术+底线）
+
+## 输入摘要
+- 标的：${formData.item || '-'}
+- 当前报价：${formData.currentPrice || '-'}
+- 目标：${formData.targetPrice || '-'}
+- 可替代性：${formData.alternatives || '-'}
+- 时限：${formData.deadline || '-'}
+- 可交换条件：${(formData.exchangeConditions || []).join('、') || '-'}
+
+## 推荐模型栈
+- 第一性原理拆成本（Should-cost）
+- BATNA + ZOPA
+- 让步梯度（Concession Ladder）
+- 条款换价（Give-Get）
+- 留痕与验收
+
+## To Do List（按阶段）
+
+`;
+                phases.forEach(phase => {
+                    md += `### ${phase.icon} ${phase.name}（${phase.time}）\n\n`;
+                    phase.todos.forEach(todo => {
+                        md += `- [ ] **${todo.title}**\n`;
+                        md += `  - 产出：${todo.deliverable.name}\n`;
+                        md += `  - 验收：${todo.acceptance}\n`;
+                        md += `  - 预计：${todo.isRealtime ? '实时' : todo.eta + 'min'}\n\n`;
+                    });
+                });
+
+                md += `## 话术库
+
+### 开场
+${NEGOTIATION_DATA.scripts.opening.content}
+
+### 反制话术
+`;
+                NEGOTIATION_DATA.scripts.counters.forEach(c => {
+                    md += `**${c.trigger}**\n${c.response}\n\n`;
+                });
+
+                md += `## 底线与让步梯度
+
+### 红线
+| 项 | 红线 | 理由 | BATNA |
+|---|---|---|---|
+${NEGOTIATION_DATA.redLineTemplate.map(r => `| ${r.item} | ${r.redLine} | ${r.reason} | ${r.batna} |`).join('\n')}
+
+### 让步梯度
+| 类别 | 目标 | 可让范围 | 交换条件 | 触发条件 |
+|---|---|---|---|---|
+${NEGOTIATION_DATA.concessionLadder.map(c => `| ${c.category} | ${c.target} | ${c.range} | ${c.exchange} | ${c.trigger} |`).join('\n')}
+
+---
+*由 MindFlow 生成 · ${new Date().toLocaleDateString('zh-CN')}*
+`;
+                return md;
+            };
+
+            const generateJSON = () => {
+                return JSON.stringify({
+                    scenario: 'negotiation',
+                    inputs: formData,
+                    stack: selectedStack,
+                    todos: NEGOTIATION_DATA.phases,
+                    scripts: NEGOTIATION_DATA.scripts,
+                    redLines: NEGOTIATION_DATA.redLineTemplate,
+                    concessionLadder: NEGOTIATION_DATA.concessionLadder,
+                    generatedAt: new Date().toISOString()
+                }, null, 2);
+            };
+
+            const handleCopy = () => {
+                const content = exportFormat === 'json' ? generateJSON() : generateMarkdown();
+                navigator.clipboard.writeText(content);
+                setToast({ show: true, message: '已复制到剪贴板' });
+            };
+
+            const handleDownload = () => {
+                let content, filename, type;
+                
+                if (exportFormat === 'json') {
+                    content = generateJSON();
+                    filename = 'mindflow-negotiation.json';
+                    type = 'application/json';
+                } else if (exportFormat === 'markdown') {
+                    content = generateMarkdown();
+                    filename = 'mindflow-negotiation.md';
+                    type = 'text/markdown';
+                } else {
+                    // For Excel, we'll just create a simple CSV for demo
+                    const phases = NEGOTIATION_DATA.phases;
+                    let csv = 'Phase,Title,Deliverable,Acceptance,ETA,Owner\n';
+                    phases.forEach(phase => {
+                        phase.todos.forEach(todo => {
+                            csv += `"${phase.name}","${todo.title}","${todo.deliverable.name}","${todo.acceptance}","${todo.isRealtime ? '实时' : todo.eta + 'min'}","${todo.owner}"\n`;
+                        });
+                    });
+                    content = csv;
+                    filename = 'mindflow-negotiation.csv';
+                    type = 'text/csv';
+                }
+
+                const blob = new Blob([content], { type });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.click();
+                URL.revokeObjectURL(url);
+                setToast({ show: true, message: '下载成功' });
+            };
+
+            return (
+                <div className="min-h-screen py-8">
+                    <div className="max-w-4xl mx-auto px-6">
+                        {/* Header */}
+                        <div className="flex items-center justify-between mb-8">
+                            <button
+                                onClick={onBack}
+                                className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+                            >
+                                <Icons.ArrowLeft />
+                                返回
+                            </button>
+                            <Stepper steps={['场景', '参数', '方案', 'To Do', '导出']} current={4} />
+                        </div>
+
+                        {/* Export Card */}
+                        <div className="glass-effect rounded-2xl p-8">
+                            <div className="text-center mb-8">
+                                <div className="w-16 h-16 mx-auto mb-4 bg-gradient-to-br from-accent-blue to-accent-cyan rounded-2xl flex items-center justify-center text-3xl animate-glow">
+                                    ✨
+                                </div>
+                                <h2 className="text-2xl font-bold mb-2">工作流已生成</h2>
+                                <p className="text-gray-400">选择导出格式，开始执行您的谈判计划</p>
+                            </div>
+
+                            {/* Format Selector */}
+                            <div className="flex justify-center gap-4 mb-8">
+                                {formats.map(format => (
+                                    <button
+                                        key={format.id}
+                                        onClick={() => setExportFormat(format.id)}
+                                        className={`px-6 py-4 rounded-xl flex flex-col items-center gap-2 transition-all ${
+                                            exportFormat === format.id
+                                                ? 'bg-accent-blue/20 border-2 border-accent-blue text-accent-blue'
+                                                : 'bg-dark-700 border-2 border-transparent hover:border-dark-500'
+                                        }`}
+                                    >
+                                        <span className="text-2xl">{format.icon}</span>
+                                        <span className="font-medium">{format.label}</span>
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Preview */}
+                            <div className="mb-8">
+                                <h3 className="text-sm font-medium text-gray-400 mb-3">预览</h3>
+                                <div className="bg-dark-800 rounded-xl p-4 max-h-96 overflow-auto font-mono text-sm">
+                                    <pre className="text-gray-300 whitespace-pre-wrap">
+                                        {exportFormat === 'json' 
+                                            ? generateJSON().slice(0, 1500) + '...'
+                                            : generateMarkdown().slice(0, 1500) + '...'
+                                        }
+                                    </pre>
+                                </div>
+                            </div>
+
+                            {/* Actions */}
+                            <div className="flex justify-center gap-4">
+                                <button
+                                    onClick={handleCopy}
+                                    className="px-6 py-3 bg-dark-700 hover:bg-dark-600 rounded-xl font-medium flex items-center gap-2 transition-all"
+                                >
+                                    <Icons.Copy />
+                                    复制内容
+                                </button>
+                                <button
+                                    onClick={handleDownload}
+                                    className="px-6 py-3 bg-gradient-to-r from-accent-blue to-accent-cyan text-white rounded-xl font-medium flex items-center gap-2 hover:shadow-lg hover:shadow-accent-blue/25 transition-all"
+                                >
+                                    <Icons.Download />
+                                    下载文件
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Restart */}
+                        <div className="text-center mt-8">
+                            <button
+                                onClick={onRestart}
+                                className="text-gray-400 hover:text-white transition-colors"
+                            >
+                                ← 返回首页，开始新的工作流
+                            </button>
+                        </div>
+                    </div>
+
+                    <Toast 
+                        message={toast.message} 
+                        show={toast.show} 
+                        onClose={() => setToast({ ...toast, show: false })} 
+                    />
+                </div>
+            );
+        };
+
+        // ============ 主应用 ============
+
+        const App = () => {
+            const [currentPage, setCurrentPage] = useState('home');
+            const [selectedScenario, setSelectedScenario] = useState(null);
+            const [formData, setFormData] = useState({});
+            const [selectedStack, setSelectedStack] = useState(null);
+
+            const handleScenarioSelect = (scenario) => {
+                setSelectedScenario(scenario);
+                setCurrentPage('input');
+            };
+
+            const handleInputNext = (data) => {
+                setFormData(data);
+                setCurrentPage('stack');
+            };
+
+            const handleStackNext = (stack) => {
+                setSelectedStack(stack);
+                setCurrentPage('workflow');
+            };
+
+            const handleWorkflowNext = () => {
+                setCurrentPage('export');
+            };
+
+            const handleRestart = () => {
+                setCurrentPage('home');
+                setSelectedScenario(null);
+                setFormData({});
+                setSelectedStack(null);
+            };
+
+            const handleBack = () => {
+                switch (currentPage) {
+                    case 'input':
+                        setCurrentPage('home');
+                        break;
+                    case 'stack':
+                        setCurrentPage('input');
+                        break;
+                    case 'workflow':
+                        setCurrentPage('stack');
+                        break;
+                    case 'export':
+                        setCurrentPage('workflow');
+                        break;
+                    default:
+                        break;
+                }
+            };
+
+            return (
+                <div className="relative">
+                    {/* Header */}
+                    <header className="fixed top-0 left-0 right-0 z-40 glass-effect">
+                        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+                            <button 
+                                onClick={handleRestart}
+                                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+                            >
+                                <div className="w-8 h-8 bg-gradient-to-br from-accent-blue to-accent-cyan rounded-lg flex items-center justify-center font-bold text-sm">
+                                    M
+                                </div>
+                                <span className="font-semibold text-gradient">MindFlow</span>
+                            </button>
+                            <div className="flex items-center gap-4">
+                                <span className="text-sm text-gray-400 hidden sm:block">思维模型 × 工作流生成器</span>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Content */}
+                    <main className="pt-20">
+                        {currentPage === 'home' && (
+                            <ScenarioSelection onSelect={handleScenarioSelect} />
+                        )}
+                        {currentPage === 'input' && (
+                            <InputForm 
+                                scenario={selectedScenario} 
+                                onNext={handleInputNext}
+                                onBack={handleBack}
+                            />
+                        )}
+                        {currentPage === 'stack' && (
+                            <StackPicker 
+                                formData={formData}
+                                onNext={handleStackNext}
+                                onBack={handleBack}
+                            />
+                        )}
+                        {currentPage === 'workflow' && (
+                            <WorkflowOutput 
+                                formData={formData}
+                                selectedStack={selectedStack}
+                                onNext={handleWorkflowNext}
+                                onBack={handleBack}
+                            />
+                        )}
+                        {currentPage === 'export' && (
+                            <ExportPage 
+                                formData={formData}
+                                selectedStack={selectedStack}
+                                onBack={handleBack}
+                                onRestart={handleRestart}
+                            />
+                        )}
+                    </main>
+
+                    {/* Footer */}
+                    <footer className="py-8 text-center text-sm text-gray-500">
+                        <p>MindFlow · 让你更快问对问题、拆对问题、把事做完</p>
+                    </footer>
+                </div>
+            );
+        };
+
+        // Render
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
